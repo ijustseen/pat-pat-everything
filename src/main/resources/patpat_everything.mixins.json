@@ -1,0 +1,13 @@
+{
+	"required": true,
+	"package": "dev.patpateverything.mixin",
+	"compatibilityLevel": "${mixin_java}",
+	"client": [
+		"KeyMappingAccessor",
+		"LevelRendererPatMixin",
+		"ItemEntityRendererMixin"${item_state_mixin}
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

@@ -1,0 +1,98 @@
+plugins {
+	id "net.fabricmc.fabric-loom" version "${loom_version}" apply false
+	id "net.fabricmc.fabric-loom-remap" version "${loom_version}" apply false
+}
+
+def mc = stonecutter.current.version.toString()
+def modern = stonecutter.compare(mc, "26.1") >= 0
+
+if (modern) {
+	apply plugin: "net.fabricmc.fabric-loom"
+} else {
+	apply plugin: "net.fabricmc.fabric-loom-remap"
+}
+
+def fabricApis = [
+		"1.21"    : "0.102.0+1.21",
+		"1.21.1"  : "0.116.19+1.21.1",
+		"1.21.2"  : "0.106.1+1.21.2",
+		"1.21.3"  : "0.114.1+1.21.3",
+		"1.21.4"  : "0.119.4+1.21.4",
+		"1.21.5"  : "0.128.2+1.21.5",
+		"1.21.6"  : "0.128.2+1.21.6",
+		"1.21.7"  : "0.129.0+1.21.7",
+		"1.21.8"  : "0.136.1+1.21.8",
+		"1.21.9"  : "0.134.1+1.21.9",
+		"1.21.10" : "0.138.4+1.21.10",
+		"1.21.11" : "0.141.7+1.21.11",
+		"26.1"    : "0.145.1+26.1",
+		"26.1.1"  : "0.145.4+26.1.1",
+		"26.1.2"  : "0.155.4+26.1.2",
+		"26.2"    : "0.161.1+26.2",
+		"26.3"    : "0.169.0+26.3",
+		"26.4"    : "0.169.3+26.4"
+]
+
+def fabricApi = fabricApis[mc]
+if (fabricApi == null) {
+	throw new GradleException("No Fabric API pin for Minecraft ${mc}")
+}
+
+version = "${mod_version}+${mc}"
+group = maven_group
+base {
+	archivesName = archives_base_name
+}
+
+def javaVer = modern ? 25 : 21
+
+repositories {
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${mc}"
+	if (modern) {
+		implementation "net.fabricmc:fabric-loader:${loader_version}"
+		implementation "net.fabricmc.fabric-api:fabric-api:${fabricApi}"
+	} else {
+		mappings loom.officialMojangMappings()
+		modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+		modImplementation "net.fabricmc.fabric-api:fabric-api:${fabricApi}"
+	}
+}
+
+processResources {
+	def ver = project.version
+	def javaDep = modern ? ">=25" : ">=21"
+	def mixinJava = modern ? "JAVA_25" : "JAVA_21"
+	inputs.property "version", ver
+	inputs.property "minecraft", mc
+	filesMatching("fabric.mod.json") {
+		expand "version": ver, "minecraft_dependency": mc, "java_dependency": javaDep
+	}
+	def itemStateMixin = stonecutter.compare(mc, "1.21.2") >= 0 ? ", \"ItemEntityRenderStateMixin\"" : ""
+	inputs.property "itemStateMixin", itemStateMixin
+	filesMatching("patpat_everything.mixins.json") {
+		expand "mixin_java": mixinJava, "item_state_mixin": itemStateMixin
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = javaVer
+	it.options.encoding = "UTF-8"
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(javaVer)
+	}
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.toVersion(javaVer)
+	targetCompatibility = JavaVersion.toVersion(javaVer)
+}
+
+jar {
+	from("LICENSE") {
+		rename { "${it}_${base.archivesName.get()}" }
+	}
+}
